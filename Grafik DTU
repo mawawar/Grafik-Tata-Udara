@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Data AC — Analisis Termal</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent-blue: #3b82f6;
+    --accent-cyan: #06b6d4;
+    --accent-orange: #f97316;
+    --accent-green: #22c55e;
+    --accent-yellow: #eab308;
+    --accent-pink: #ec4899;
+    --accent-purple: #a855f7;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  /* Subtle grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrapper { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; }
+
+  header {
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .title-block {}
+  .label-tag {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--accent-cyan);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    padding: 3px 8px;
+    border: 1px solid var(--accent-cyan);
+    border-radius: 2px;
+  }
+
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(18px, 3vw, 26px);
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  h1 span { color: var(--accent-blue); }
+
+  .meta-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+
+  .pill {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: var(--surface2);
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+
+  /* Tab switcher */
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    padding: 4px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    width: fit-content;
+    margin-bottom: 28px;
+  }
+
+  .tab-btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 8px 18px;
+    border-radius: 7px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: transparent;
+    color: var(--text-muted);
+    letter-spacing: 1px;
+  }
+
+  .tab-btn.active {
+    background: var(--accent-blue);
+    color: white;
+  }
+
+  .tab-btn:hover:not(.active) {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  /* Grid layout */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .chart-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: 12px 12px 0 0;
+  }
+
+  .card-daya::before { background: linear-gradient(90deg, var(--accent-orange), var(--accent-yellow)); }
+  .card-supply::before { background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan)); }
+  .card-ruangan::before { background: linear-gradient(90deg, var(--accent-green), var(--accent-cyan)); }
+  .card-bising::before { background: linear-gradient(90deg, var(--accent-pink), var(--accent-purple)); }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .card-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .card-unit {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    background: var(--surface2);
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 220px;
+  }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-line {
+    width: 16px; height: 2px;
+    flex-shrink: 0;
+  }
+
+  /* Noise bar for kebisingan */
+  .noise-bars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .noise-item {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+  }
+
+  .noise-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+
+  .noise-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .noise-sub {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Stat cards row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .stat-unit {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 3px;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    body { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <header>
+    <div class="header-top">
+      <div class="title-block">
+        <div class="label-tag">PRAKTIKUM TERMAL</div>
+        <h1>Dashboard <span>Analisis AC</span><br>Window & Split</h1>
+        <div class="meta-pills">
+          <span class="pill">6 ORANG DI DALAM</span>
+          <span class="pill">TEGANGAN: 220V</span>
+          <span class="pill">DURASI: 45 MENIT</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tab Bar -->
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('window')">AC WINDOW</button>
+    <button class="tab-btn" onclick="switchTab('split')">AC SPLIT</button>
+  </div>
+
+  <!-- Stats Row -->
+  <div class="stats-row" id="stats-row"></div>
+
+  <!-- Charts Grid -->
+  <div class="charts-grid">
+
+    <!-- Daya Listrik -->
+    <div class="chart-card card-daya">
+      <div class="card-header">
+        <span class="card-title">⚡ Daya Listrik</span>
+        <span class="card-unit">Watt (W)</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartDaya"></canvas></div>
+      <div class="legend" id="legend-daya"></div>
+    </div>
+
+    <!-- TDB TWB Suplai -->
+    <div class="chart-card card-supply">
+      <div class="card-header">
+        <span class="card-title">🌡 Udara Suplai</span>
+        <span class="card-unit">°C</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartSupply"></canvas></div>
+      <div class="legend" id="legend-supply"></div>
+    </div>
+
+    <!-- TDB TWB Ruangan -->
+    <div class="chart-card card-ruangan">
+      <div class="card-header">
+        <span class="card-title">🏠 Udara Ruangan</span>
+        <span class="card-unit">°C</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartRuangan"></canvas></div>
+      <div class="legend" id="legend-ruangan"></div>
+    </div>
+
+    <!-- Kebisingan -->
+    <div class="chart-card card-bising">
+      <div class="card-header">
+        <span class="card-title">🔊 Kebisingan</span>
+        <span class="card-unit">dB</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartBising"></canvas></div>
+      <div class="legend" id="legend-bising"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const waktu = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45];
+
+const dataWindow = {
+  daya: [0, 36.06, 39.375, 39.375, 39.92, 39.92, 39.92, 39.92, 39.92, 39.92],
+  // Udara suplai (dari kolom supply TDB & TWB yang dihitung)
+  supplyTDB: [29.1, 27.1, 26.0, 26.4, 25.9, 25.5, 25.8, 24.7, 25.3, 24.5],
+  supplyTWB: [22.9, 21.2, 19.9, 19.1, 18.4, 18.4, 17.8, 17.0, 17.1, 16.8],
+  // Udara ruangan
+  ruanganTDB: [26, 26, 23.8, 24, 23, 23, 23, 23, 23, 22.8],
+  ruanganTWB: [23.5, 20.5, 19.8, 19.8, 19.5, 18.5, 18, 17.5, 17.5, 17.5],
+  // Kebisingan - statis (dari tabel image 1)
+  bisingIndoor: Array(10).fill(60.7),
+  bisingOutdoor: Array(10).fill(54.2),
+};
+
+const dataSplit = {
+  daya: [0, 308, 308, 308, 308, 308, 308, 308, 308, 308],
+  supplyTDB: [26.2, 26.5, 25.8, 25.8, 25.9, 25.9, 26.1, 25.9, 25.8, 25.9],
+  supplyTWB: [20.3, 20.5, 20.4, 20.3, 20.4, 20.5, 20.5, 20.5, 20.5, 20.4],
+  ruanganTDB: [26, 26, 26, 26, 26, 26, 26, 26.1, 26, 26],
+  ruanganTWB: [21.6, 21.6, 21.5, 21.5, 21.5, 21.5, 21.5, 21.6, 21.5, 21.5],
+  bisingIndoor: Array(10).fill(29.9),
+  bisingOutdoor: Array(10).fill(61.1),
+};
+
+// ============================================================
+// CHART INSTANCES
+// ============================================================
+let charts = {};
+
+const CFG = {
+  responsive: true,
+  maintainAspectRatio: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: '#1a2235',
+      borderColor: '#1e2d45',
+      borderWidth: 1,
+      titleFont: { family: 'Space Mono', size: 11 },
+      bodyFont: { family: 'DM Sans', size: 12 },
+      padding: 10,
+    }
+  },
+  scales: {
+    x: {
+      grid: { color: 'rgba(255,255,255,0.04)' },
+      ticks: { color: '#64748b', font: { family: 'Space Mono', size: 9 }, maxTicksLimit: 10 },
+      title: { display: true, text: 'Waktu (menit)', color: '#64748b', font: { family: 'Space Mono', size: 9 } }
+    },
+    y: {
+      grid: { color: 'rgba(255,255,255,0.04)' },
+      ticks: { color: '#64748b', font: { family: 'Space Mono', size: 9 } }
+    }
+  }
+};
+
+function makeDataset(label, data, color, dash=[]) {
+  return {
+    label,
+    data,
+    borderColor: color,
+    backgroundColor: color + '18',
+    borderWidth: 2,
+    borderDash: dash,
+    pointRadius: 4,
+    pointHoverRadius: 6,
+    pointBackgroundColor: color,
+    tension: 0.3,
+    fill: false,
+  };
+}
+
+function buildLegend(containerId, items) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = items.map(i => `
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${i.color}"></div>
+      <span>${i.label}</span>
+    </div>`).join('');
+}
+
+function destroyAll() {
+  Object.values(charts).forEach(c => c.destroy());
+  charts = {};
+}
+
+function buildStats(d, label) {
+  const maxDaya = Math.max(...d.daya);
+  const minTDB = Math.min(...d.ruanganTDB).toFixed(1);
+  const minTWB = Math.min(...d.ruanganTWB).toFixed(1);
+  const colors = ['var(--accent-orange)', 'var(--accent-blue)', 'var(--accent-green)', 'var(--accent-pink)'];
+  const stats = [
+    { label: 'DAYA MAKS', value: maxDaya, unit: 'Watt', color: colors[0] },
+    { label: 'TDB RUANGAN MIN', value: minTDB, unit: '°C', color: colors[1] },
+    { label: 'TWB RUANGAN MIN', value: minTWB, unit: '°C', color: colors[2] },
+    { label: 'BISING INDOOR', value: d.bisingIndoor[0], unit: 'dB', color: colors[3] },
+  ];
+  document.getElementById('stats-row').innerHTML = stats.map(s => `
+    <div class="stat-card">
+      <div class="stat-label">${s.label}</div>
+      <div class="stat-value" style="color:${s.color}">${s.value}</div>
+      <div class="stat-unit">${s.unit}</div>
+    </div>`).join('');
+}
+
+function buildCharts(d) {
+  destroyAll();
+
+  const cfgDeep = (extra={}) => JSON.parse(JSON.stringify({ ...CFG, ...extra }));
+
+  // 1. DAYA
+  charts.daya = new Chart(document.getElementById('chartDaya'), {
+    type: 'line',
+    data: {
+      labels: waktu,
+      datasets: [makeDataset('Daya (W)', d.daya, '#f97316')]
+    },
+    options: cfgDeep()
+  });
+  buildLegend('legend-daya', [{ label: 'Daya Listrik (W)', color: '#f97316' }]);
+
+  // 2. SUPPLY
+  charts.supply = new Chart(document.getElementById('chartSupply'), {
+    type: 'line',
+    data: {
+      labels: waktu,
+      datasets: [
+        makeDataset('TDB Suplai (°C)', d.supplyTDB, '#3b82f6'),
+        makeDataset('TWB Suplai (°C)', d.supplyTWB, '#06b6d4', [5,3])
+      ]
+    },
+    options: cfgDeep()
+  });
+  buildLegend('legend-supply', [
+    { label: 'TDB Suplai (°C)', color: '#3b82f6' },
+    { label: 'TWB Suplai (°C)', color: '#06b6d4' }
+  ]);
+
+  // 3. RUANGAN
+  charts.ruangan = new Chart(document.getElementById('chartRuangan'), {
+    type: 'line',
+    data: {
+      labels: waktu,
+      datasets: [
+        makeDataset('TDB Ruangan (°C)', d.ruanganTDB, '#22c55e'),
+        makeDataset('TWB Ruangan (°C)', d.ruanganTWB, '#84cc16', [5,3])
+      ]
+    },
+    options: cfgDeep()
+  });
+  buildLegend('legend-ruangan', [
+    { label: 'TDB Ruangan (°C)', color: '#22c55e' },
+    { label: 'TWB Ruangan (°C)', color: '#84cc16' }
+  ]);
+
+  // 4. BISING
+  charts.bising = new Chart(document.getElementById('chartBising'), {
+    type: 'line',
+    data: {
+      labels: waktu,
+      datasets: [
+        makeDataset('Indoor (dB)', d.bisingIndoor, '#ec4899'),
+        makeDataset('Outdoor (dB)', d.bisingOutdoor, '#a855f7', [5,3])
+      ]
+    },
+    options: cfgDeep()
+  });
+  buildLegend('legend-bising', [
+    { label: 'Indoor (dB)', color: '#ec4899' },
+    { label: 'Outdoor (dB)', color: '#a855f7' }
+  ]);
+}
+
+// ============================================================
+// TAB SWITCH
+// ============================================================
+let currentTab = 'window';
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((b, i) => {
+    b.classList.toggle('active', (i===0 && tab==='window') || (i===1 && tab==='split'));
+  });
+  const d = tab === 'window' ? dataWindow : dataSplit;
+  buildStats(d, tab);
+  buildCharts(d);
+}
+
+// Init
+switchTab('window');
+</script>
+</body>
+</html>
